@@ -1,7 +1,7 @@
 """[OBSERVATIONS] The observations asked for: a code, and optionally a cohort and a range.
 
-An observation is **one code** of ``observations.csv``, which has no ``SYSTEM`` column
-(Synthea writes LOINC codes there). Two ways to ask for them:
+An observation is **one code** of ``observations.csv``, selected by ``CODE`` alone even when
+the table has the optional ``SYSTEM`` column. Two ways to ask for them:
 
 ``--observation CODE`` or ``--observation "NAME=CODE"``
     Repeatable. Without a name, the report uses the code's most frequent description.
@@ -207,7 +207,8 @@ def _definition(
         raise DefinitionError(f"{origin}: an observation needs a code")
     if "|" in code:
         raise DefinitionError(
-            f"{origin}: observations.csv has no SYSTEM column; give the code alone, not {code!r}"
+            f"{origin}: observations are selected by CODE alone, without SYSTEM; "
+            f"give the code alone, not {code!r}"
         )
     if name is not None and (not isinstance(name, str) or not name.strip()):
         raise DefinitionError(f"{origin}: an observation name must be a non-empty string")

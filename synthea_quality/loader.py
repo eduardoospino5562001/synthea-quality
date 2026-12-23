@@ -119,6 +119,14 @@ def read_header(path: str | Path) -> tuple[str, ...]:
     return header
 
 
+class DuplicateHeaderError(TableLoadError):
+    """Preserve the header for diagnostics without letting pandas rename columns."""
+
+    def __init__(self, message: str, header: tuple[str, ...]) -> None:
+        super().__init__(message)
+        self.header = header
+
+
 def _validate_header(file_path: Path, header: tuple[str, ...]) -> None:
     """Reject a header whose column names cannot be attributed to columns.
 
@@ -140,7 +148,7 @@ def _validate_header(file_path: Path, header: tuple[str, ...]) -> None:
         else:
             seen.add(name)
     if duplicates:
-        raise TableLoadError(f"{file_path} has duplicate column name(s) {sorted(duplicates)}")
+        raise DuplicateHeaderError(f"{file_path} has duplicate column name(s) {sorted(duplicates)}", header)
 
 
 def load_table(

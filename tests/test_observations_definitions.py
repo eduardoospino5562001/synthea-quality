@@ -68,7 +68,7 @@ def test_a_file_without_observations():
     "item, message",
     [
         ({"name": "X"}, "needs a code"),
-        ({"code": "http://loinc.org|8480-6"}, "no SYSTEM column"),
+        ({"code": "http://loinc.org|8480-6"}, "without SYSTEM"),
         ({"code": "1", "units": "x"}, "unknown key"),
         ({"code": "1", "name": " "}, "non-empty string"),
         ({"code": "1", "lookback_years": 0}, "lookback_years"),

@@ -36,6 +36,7 @@ class MatchKind(str, Enum):  # noqa: UP042 - keep (str, Enum); StrEnum needs a s
     """How an actual CSV header relates to the contract."""
 
     EXACT = "EXACT"
+    KNOWN_EXTENSION = "KNOWN_EXTENSION"
     #: Different columns: one or more missing, unexpected, or repeated.
     COLUMNS_DIFFERENT = "COLUMNS_DIFFERENT"
     #: Same columns, written in a different order.
@@ -79,11 +80,17 @@ class HeaderMatch:
     def is_exact(self) -> bool:
         return self.kind is MatchKind.EXACT
 
+    @property
+    def is_compatible(self) -> bool:
+        return self.is_exact or self.kind is MatchKind.KNOWN_EXTENSION
+
     def describe(self) -> str:
         """One-line human summary, used in reports and assessment reasons."""
         if self.is_exact:
             return f"{self.table}: header matches the contract ({len(self.expected)} columns)"
 
+        if self.kind is MatchKind.KNOWN_EXTENSION:
+            return "observations: recognized SYSTEM between CATEGORY and CODE"
         problems: list[str] = []
         if self.missing:
             problems.append(f"missing {list(self.missing)}")
@@ -115,7 +122,7 @@ class ContractAssessment:
         """
         if not self.matches:
             return ContractStatus.UNKNOWN
-        if all(match.is_exact for match in self.matches):
+        if all(match.is_compatible for match in self.matches):
             return ContractStatus.COMPATIBLE
         return ContractStatus.INCOMPATIBLE
 
@@ -125,7 +132,7 @@ class ContractAssessment:
 
     @property
     def non_matching(self) -> tuple[HeaderMatch, ...]:
-        return tuple(match for match in self.matches if not match.is_exact)
+        return tuple(match for match in self.matches if not match.is_compatible)
 
     @property
     def summary(self) -> str:
@@ -142,6 +149,9 @@ class ContractAssessment:
             if observed == self.contract_table_count
             else f"{observed} of the {self.contract_table_count} contract tables were observed"
         )
+        extensions = [m.describe() for m in self.matches if m.kind is MatchKind.KNOWN_EXTENSION]
+        if extensions:
+            scope += "; " + "; ".join(extensions)
         if self.status is ContractStatus.COMPATIBLE:
             return f"{scope}; every observed table matches contract '{self.contract_id}'"
         return (
@@ -193,12 +203,18 @@ class SchemaContract:
         expected = spec.columns
         actual_tuple = tuple(actual)
 
+        # Keep the source header intact. Diagnose malformed extended headers
+        # against the extended order, including duplicate or misplaced SYSTEM.
+        extended = self is CURRENT_CONTRACT and table == "observations" and "SYSTEM" in actual_tuple
+        if extended:
+            index = expected.index("CODE")
+            expected = (*expected[:index], "SYSTEM", *expected[index:])
         missing = _multiset_difference(expected, actual_tuple)
         extra = _multiset_difference(actual_tuple, expected)
         duplicated = tuple(sorted({c for c in actual_tuple if actual_tuple.count(c) > 1}))
 
         if actual_tuple == expected:
-            kind = MatchKind.EXACT
+            kind = MatchKind.KNOWN_EXTENSION if extended else MatchKind.EXACT
         elif missing or extra or duplicated:
             kind = MatchKind.COLUMNS_DIFFERENT
         else:

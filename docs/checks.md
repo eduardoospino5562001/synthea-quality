@@ -94,10 +94,16 @@ Every dataset is compared with a **versioned schema contract** (`synthea-csv-202
 today): the 19 tables Synthea can write and the exact header of each one, extracted
 mechanically from `CSVConstants.java` rather than typed by hand.
 
+The contract also recognizes one extension to `observations.csv`. A single
+`SYSTEM` column may appear between `CATEGORY` and `CODE`. The contract summary
+identifies this variant. All original columns must remain in order, and row
+width checks use the actual header. Other additions, omissions, duplicates
+and reordered columns remain incompatible.
+
 | Result | Meaning |
 | --- | --- |
 | `COMPATIBLE` | every observed table matches the contract. This is evidence of consistency, **not proof** of the dataset's version: tables the dataset does not contain were never compared |
-| `INCOMPATIBLE` | at least one observed table deviates — a missing, extra, duplicated or misplaced column. That is positive evidence of a different schema |
+| `INCOMPATIBLE` | at least one observed table deviates — a missing, unrecognized, duplicated or misplaced column. That is positive evidence of a different schema |
 | `UNKNOWN` | no known table was observed, so there is nothing to compare |
 
 A missing table never makes a dataset incompatible: Synthea legitimately omits files

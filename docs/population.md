@@ -40,7 +40,7 @@ prevalence and a later step. Every section opens with that reminder.
 - **Distinct patients, not rows**: a patient with hundreds of blood-pressure
   observations counts once; `records` is shown next to it for scale.
 - **A code is `SYSTEM` + `CODE`** in the tables that have a `SYSTEM` column (conditions,
-  procedures, allergies). `allergies` mixes SNOMED-CT and RxNorm, so equal numbers from
+  procedures, allergies, and observations when it has the optional column). `allergies` mixes SNOMED-CT and RxNorm, so equal numbers from
   two systems are never merged. Elsewhere a code is `CODE`.
 - **One description per code, without hiding the others**: the most frequent description
   over the whole table is shown. Codes written with more than one description are counted,

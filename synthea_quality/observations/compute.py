@@ -37,7 +37,7 @@ This module computes; it reads no file and renders nothing.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
@@ -61,7 +61,7 @@ from synthea_quality.profile.dates import parse_timestamps
 from synthea_quality.profile.models import SectionStatus
 
 #: Columns of ``observations.csv`` this module uses, and those it cannot do without.
-OBSERVATION_COLUMNS = ("DATE", "PATIENT", "CODE", "DESCRIPTION", "VALUE", "UNITS", "TYPE")
+OBSERVATION_COLUMNS = ("DATE", "PATIENT", "CODE", "DESCRIPTION", "VALUE", "UNITS", "TYPE", "SYSTEM")
 REQUIRED_OBSERVATION_COLUMNS = ("DATE", "PATIENT", "CODE", "VALUE")
 
 #: The ``TYPE`` of a row whose ``VALUE`` is a number.
@@ -103,6 +103,8 @@ class Values:
     has_units: bool
     metrics: dict[str, int]
     notes: tuple[str, ...] = ()
+    #: Rows per ``SYSTEM`` ("" when empty) of the codes written under more than one.
+    mixed_systems: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
 def prepare_values(observations: pd.DataFrame, cohort: Cohort, reference: date) -> Values:
@@ -162,6 +164,17 @@ def prepare_values(observations: pd.DataFrame, cohort: Cohort, reference: date) 
             "observations.csv has no UNITS column: values of one code cannot be told apart "
             "by unit."
         )
+    mixed_systems: dict[str, dict[str, int]] = {}
+    if "SYSTEM" in observations.columns:
+        systems = observations["SYSTEM"].fillna("")
+        by_code = _counts(codes[coded], systems[coded])
+        mixed_systems = {code: found for code, found in by_code.items() if len(found) > 1}
+    if mixed_systems:
+        notes.append(
+            f"{len(mixed_systems)} code(s) are written under more than one SYSTEM. Observations "
+            f"are selected by CODE alone, so their values are described together: "
+            f"{', '.join(sorted(mixed_systems))}."
+        )
     metrics = {f"rows_{name}": int((fate[coded] == name).sum()) for name in FATES}
     metrics["rows"] = len(observations)
     metrics["rows_without_code"] = int((~coded).sum())
@@ -175,6 +188,7 @@ def prepare_values(observations: pd.DataFrame, cohort: Cohort, reference: date) 
         has_units=has_units,
         metrics=metrics,
         notes=tuple(notes),
+        mixed_systems=mixed_systems,
     )
 
 
@@ -274,6 +288,12 @@ def observation_values(
     metrics["patients_in_several_units"] = in_several
 
     notes = list(_row_notes(fates, values.types.get(code, {})))
+    if code in values.mixed_systems:
+        shown = ", ".join(f"{s or '(empty)'} {n}" for s, n in sorted(values.mixed_systems[code].items()))
+        notes.append(
+            f"Code {code} is written under more than one SYSTEM and is selected by CODE alone: "
+            f"its values are described together (rows by SYSTEM, all patients: {shown})."
+        )
     if len(groups) > 1:
         notes.append(
             f"The values of {code} come in {len(groups)} units, each described separately and "
