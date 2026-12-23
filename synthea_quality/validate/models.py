@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from synthea_quality import __version__
+from synthea_quality.checks import relationships
 from synthea_quality.export_history import ExportHistory
 from synthea_quality.incidence.models import ConditionIncidence, Window
 from synthea_quality.indexed.definitions import (
@@ -90,6 +91,7 @@ class ModuleFile:
     index: IndexSpec | None = None
     outcomes: tuple[Outcome, ...] = ()
     crosses: tuple[CrossSpec, ...] = ()
+    required_diagnoses: tuple[relationships.Rule, ...] = ()
 
 
 def load_module(path: str | Path) -> ModuleFile:
@@ -103,7 +105,14 @@ def load_module(path: str | Path) -> ModuleFile:
     """
     file_path = Path(path)
     data = read_module_json(file_path)
-    if not {"conditions", "observations", "medications"} & set(data):
+    rules = relationships.load_rules(data)
+    if not rules and not {"conditions", "observations", "medications"} & set(data):
+        if isinstance(data.get("states"), dict):
+            raise DefinitionError(
+                f"{file_path} looks like a Synthea simulation module. Expected an analysis profile "
+                "with a non-empty 'conditions', 'observations' or 'medications' list. "
+                "See examples/covid19.json."
+            )
         raise DefinitionError(
             f"module file {file_path} needs a non-empty 'conditions', 'observations' or "
             f"'medications' list"
@@ -141,6 +150,7 @@ def load_module(path: str | Path) -> ModuleFile:
         index=index,
         outcomes=outcomes,
         crosses=crosses,
+        required_diagnoses=rules,
     )
 
 
@@ -196,6 +206,7 @@ class ModuleValidationReport:
     generated_at: str = field(default_factory=utc_now_iso)
     tool_version: str = __version__
     medication_costs: Costs | None = None
+    required_diagnoses: tuple[relationships.Result, ...] = ()
 
     @property
     def incomplete(self) -> bool:
@@ -227,6 +238,11 @@ class ModuleValidationReport:
             "medications": [item.to_dict() for item in self.medications],
             "medication_definitions": dict(MEDICATION_DEFINITIONS) if self.medications else None,
         }
+        if self.required_diagnoses:
+            data["required_diagnoses"] = {
+                "notice": relationships.NOTICE,
+                "rules": [result.to_dict() for result in self.required_diagnoses],
+            }
         if self.indexed is not None:
             data["indexed_cohort"] = self.indexed.to_dict()
         return data

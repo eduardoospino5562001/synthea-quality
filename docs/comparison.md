@@ -19,6 +19,11 @@ after a change, or two runs of the generator with different settings. It runs
     --output-dir reports
 ```
 
+Pass an analysis profile to `--module`. It needs a non-empty `conditions`,
+`observations` or `medications` list. A Synthea simulation file with `states`
+describes how to generate data. See [an example profile](../examples/covid19.json)
+for the separate analysis format.
+
 The report has five blocks: the population, the prevalence and incidence of the module's
 conditions, its observations, its medications, and its indexed cohort when the file
 declares one. Each figure carries both values, the difference (`candidate - baseline`) in

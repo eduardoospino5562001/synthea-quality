@@ -74,6 +74,47 @@ share of a cohort (or of every alive patient) with each one, active at the refer
 and ever, with a 95% Wilson interval. See [Medications in a cohort](cohorts.md#medications-in-a-cohort); there is no
 separate command.
 
+## Optional diagnosis checks
+
+Use [diabetes_relationships.json](../examples/diabetes_relationships.json) with
+either command. The rules can stand alone or accompany the usual profile sections.
+
+```bash
+synthea-validate-module before --module examples/diabetes_relationships.json --reference-date 2026-01-01 --output-dir check
+synthea-compare before after --module examples/diabetes_relationships.json --reference-date 2026-01-01 --output-dir diff
+```
+
+Each entry in `required_diagnoses` has a unique `name`, an event `table` of
+`conditions` or `medications`, and two non-empty lists of strings. `codes` selects
+events and `required_codes` selects any qualifying diagnosis in conditions.csv.
+Both tables need PATIENT, CODE and START. Codes match exactly as text, by `CODE`
+alone: `SYSTEM|CODE` is rejected. A misspelled block name such as
+`required_diagnosis` is an error in any module file, not an ignored block.
+
+Each rule counts a patient once across the whole export, including deceased
+patients. It compares the earliest selected event with the earliest qualifying
+diagnosis by UTC day. The reference date and population filters do not restrict
+these checks. Each patient falls into one category.
+
+- `prior_or_same_day` means a qualifying diagnosis was recorded by the event day.
+- `later_only` means the first diagnosis was recorded after the first event.
+- `absent_from_export` means no matching diagnosis appears in this export.
+- `invalid_date` means at least one event date is missing or invalid, or an
+  undated diagnosis makes the order uncertain. A dated prior diagnosis still
+  establishes the relationship when another diagnosis has an invalid date.
+
+START accepts YYYY-MM-DD and UTC timestamps such as 2026-01-01T12:30:00Z.
+A missing input, missing required column or unidentified selected patient
+skips the affected rule with a reason. A readable table with no matching events
+yields zero patients. Truncated histories can omit earlier diagnoses. These
+counts describe the simulation profile and do not establish a clinical failure.
+
+Validation JSON includes the rule counts under `required_diagnoses.rules`.
+Comparison JSON includes the definitions under the same key and the counts
+under `comparisons` with `key.block` equal to `required_diagnoses`. The Markdown
+details include unchanged counts too. Profiles without these rules retain their
+existing reports.
+
 ## Experimental module attribute scan
 
 ```bash

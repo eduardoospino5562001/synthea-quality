@@ -11,12 +11,13 @@ import json
 import re
 import unicodedata
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from html import escape
 from pathlib import Path
 from typing import Any
 
 from synthea_quality import __version__
+from synthea_quality.checks import relationships
 from synthea_quality.compare.compute import Comparison, largest_changes
 from synthea_quality.compare.models import (
     CHANGED,
@@ -39,7 +40,7 @@ JSON_NAME = "synthea_compare.json"
 SCHEMA_VERSION = 1
 
 #: The blocks of a comparison, in the order the report lists them.
-BLOCKS = ("population", "conditions", "observations", "medications", "indexed")
+BLOCKS = ("population", "conditions", "observations", "medications", "indexed", "required_diagnoses")
 
 #: The human-readable title of each block.
 BLOCK_TITLES = {
@@ -48,6 +49,7 @@ BLOCK_TITLES = {
     "observations": "Observations",
     "medications": "Medications",
     "indexed": "Indexed cohort",
+    "required_diagnoses": "Required diagnoses",
 }
 
 #: The states of a figure that was not compared: listed with why in each block.
@@ -205,6 +207,8 @@ def build_view(result: ComparisonResult, *, top: int = 20) -> ComparisonView:
     """
     baseline, candidate = result.baseline_report, result.candidate_report
     notices = []
+    if baseline.required_diagnoses:
+        notices.append(relationships.NOTICE)
     difference = _difference_note(baseline, candidate)
     if difference:
         notices.append(difference)
@@ -226,9 +230,10 @@ def build_view(result: ComparisonResult, *, top: int = 20) -> ComparisonView:
             f"Section {c.key.element} not measured: {c.reason}." for c in rows
             if block == "population" and c.state == SKIPPED and c.key.measure == c.key.element and c.reason
         )
+        visible = (CHANGED, UNCHANGED) if block == "required_diagnoses" else (CHANGED,)
         blocks.append(BlockView(
             BLOCK_TITLES[block], summary_counts(rows),
-            [row[1:] for row in _change_rows([c for c in rows if c.state == CHANGED])],
+            [row[1:] for row in _change_rows([c for c in rows if c.state in visible])],
             section_notices,
         ))
     headline = _headline(result.comparisons)
@@ -546,6 +551,11 @@ def render_json(result: ComparisonResult) -> str:
         "only_in_candidate": sum(1 for c in result.comparisons if c.state == ONLY_IN_CANDIDATE),
         "comparisons": [c.to_dict() for c in result.comparisons],
     }
+    if result.baseline_report.required_diagnoses:
+        data["required_diagnoses"] = {
+            "notice": relationships.NOTICE,
+            "rules": [asdict(item.rule) for item in result.baseline_report.required_diagnoses],
+        }
     if result.medication_costs is not None:
         data["medication_costs"] = result.medication_costs
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
