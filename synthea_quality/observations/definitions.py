@@ -42,6 +42,7 @@ import json
 import math
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +64,12 @@ CONFIGURATION_NOTE = (
     "clinically plausible."
 )
 
+#: Every block a module file can hold. A key that resembles one of these is an error, not
+#: a block left out in silence; any other extra key (a comment, for example) is allowed.
+MODULE_KEYS = (
+    "module", "conditions", "observations", "medications", "index", "outcomes", "by",
+    "required_diagnoses",
+)
 _OBSERVATION_KEYS = {"name", "code", "cohort", "reference_range", "lookback_years"}
 _RANGE_KEYS = {"low", "high", "units", "source", "basis"}
 
@@ -179,6 +186,9 @@ def read_module_json(path: Path) -> dict[str, Any]:
         raise DefinitionError(f"module file {path} is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise DefinitionError(f"module file {path} must hold a JSON object")
+    for key in data:
+        if key not in MODULE_KEYS and (close := get_close_matches(key.lower(), MODULE_KEYS, n=1, cutoff=0.8)):
+            raise DefinitionError(f"module file {path}: unknown key {key!r}; did you mean {close[0]!r}?")
     return data
 
 

@@ -185,3 +185,18 @@ def test_the_module_example_of_the_help_has_balanced_brackets(capsys):
     assert example.count("[") == example.count("]")
     assert example.count("{") == example.count("}")
     assert "}]]," not in example
+
+
+def test_simulation_module_suggests_analysis_profile(tmp_path, capsys):
+    path = tmp_path / "simulation.json"
+    path.write_text('{"name":"X","states":{"Initial":{"type":"Initial"}}}')
+    out = tmp_path / "out"
+    args = [str(tmp_path), str(tmp_path), "--module", str(path), "--output-dir", str(out)]
+    assert main(args) == EXIT_ERROR
+    message = capsys.readouterr().err
+    for term in ("simulation module", "analysis profile", "conditions", "observations", "medications"):
+        assert term in message
+    assert not out.exists()
+    path.write_text("{}")
+    assert main(args) == EXIT_ERROR
+    assert "simulation module" not in capsys.readouterr().err

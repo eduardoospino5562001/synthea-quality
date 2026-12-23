@@ -42,6 +42,7 @@ from typing import Any, NotRequired, TypedDict
 
 import pandas as pd
 
+from synthea_quality.checks import relationships
 from synthea_quality.dataset import open_dataset
 from synthea_quality.discovery import DiscoveryResult
 from synthea_quality.export_history import ExportHistory, read_export_history
@@ -108,6 +109,7 @@ class _CommonFields(TypedDict):
     export_history: ExportHistory
     generated_at: NotRequired[str]
     medication_costs: NotRequired[costs.Costs]
+    required_diagnoses: NotRequired[tuple[relationships.Result, ...]]
 
 
 def build_module_validation(
@@ -119,6 +121,7 @@ def build_module_validation(
     observations: Sequence[ObservationDefinition] = (),
     medications: Sequence[MedicationDefinition] = (),
     medication_costs: bool = False,
+    required_diagnoses: Sequence[relationships.Rule] = (),
     index: IndexSpec | None = None,
     outcomes: Sequence[Outcome] = (),
     crosses: Sequence[CrossSpec] = (),
@@ -139,10 +142,11 @@ def build_module_validation(
     bands = validate_age_bands(age_bands)
     if window_years < 1:
         raise ValueError("the window must be at least one year")
+    needs_med_events = any(rule.table == "medications" for rule in required_diagnoses)
     tables = (
         *TABLES,
         *(["observations"] if observations else []),
-        *(["medications"] if medications else []),
+        *(["medications"] if medications or needs_med_events else []),
         *(indexed_tables(outcomes) if index is not None else ()),
     )
     context = open_dataset(
@@ -229,6 +233,27 @@ def build_module_validation(
             medication_frame, {code for definition in medications for code in definition.codes},
             medications_input.reason,
         )
+    if required_diagnoses:
+        medication_events = medication_frame
+        if needs_med_events and medication_events is None:
+            # These rules use START only, even if the usage report needs STOP.
+            medication_events, event_input = context.load(
+                "medications", relationships.COLUMNS, relationships.COLUMNS, "required diagnosis events",
+            )
+            if not medications or medication_events is not None:
+                inputs.append(event_input)
+        checks = []
+        for rule in required_diagnoses:
+            if conditions is None:
+                check = relationships.Result(rule, None, conditions_input.reason)
+            elif rule.table == "medications" and medication_events is None:
+                check = relationships.Result(rule, None, event_input.reason)
+            else:
+                events = conditions if rule.table == "conditions" else medication_events
+                assert events is not None
+                check = relationships.evaluate(rule, conditions, events)
+            checks.append(check)
+        common["required_diagnoses"] = tuple(checks)
     if generated_at is not None:
         common["generated_at"] = generated_at
 

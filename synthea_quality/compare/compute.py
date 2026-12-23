@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
+from synthea_quality.checks.relationships import CATEGORIES
 from synthea_quality.compare.models import (
     CHANGED,
     COMPUTED,
@@ -385,6 +386,19 @@ def _indexed_figures(report: ModuleValidationReport) -> list[tuple[ComparisonKey
     return pairs
 
 
+def _diagnosis_figures(report: ModuleValidationReport) -> list[tuple[ComparisonKey, Figure]]:
+    rows = []
+    for item in report.required_diagnoses:
+        for category in CATEGORIES:
+            key = _key("required_diagnoses", item.rule.name, category)
+            if item.counts is None:
+                figure = _skipped_figure(COUNT, item.reason or "missing input")
+            else:
+                figure = Figure(unit=COUNT, value=item.counts[category], state=COMPUTED)
+            rows.append((key, figure))
+    return rows
+
+
 def extract_figures(report: ModuleValidationReport) -> dict[ComparisonKey, Figure]:
     """Every measurable figure of one report, keyed by its stable key.
 
@@ -401,6 +415,7 @@ def extract_figures(report: ModuleValidationReport) -> dict[ComparisonKey, Figur
         _observation_figures(report),
         _medication_figures(report),
         _indexed_figures(report),
+        _diagnosis_figures(report),
     ):
         for key, figure in block:
             if key in figures:

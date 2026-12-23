@@ -1,0 +1,51 @@
+{
+  "module": {
+    "name": "Diabetes relationships",
+    "synthea_modules": [
+      "metabolic_syndrome/kidney_conditions.json",
+      "metabolic_syndrome/medications.json"
+    ]
+  },
+  "required_diagnoses": [
+    {
+      "name": "Diabetic kidney disorder",
+      "table": "conditions",
+      "codes": [
+        "127013003"
+      ],
+      "required_codes": [
+        "44054006"
+      ]
+    },
+    {
+      "name": "Microalbuminuria",
+      "table": "conditions",
+      "codes": [
+        "90781000119102"
+      ],
+      "required_codes": [
+        "44054006"
+      ]
+    },
+    {
+      "name": "Proteinuria",
+      "table": "conditions",
+      "codes": [
+        "157141000119108"
+      ],
+      "required_codes": [
+        "44054006"
+      ]
+    },
+    {
+      "name": "Humulin",
+      "table": "medications",
+      "codes": [
+        "106892"
+      ],
+      "required_codes": [
+        "44054006"
+      ]
+    }
+  ]
+}

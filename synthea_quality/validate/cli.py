@@ -154,6 +154,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             definitions=loaded.conditions,
             observations=loaded.observations,
             medications=loaded.medications,
+            required_diagnoses=loaded.required_diagnoses,
             index=loaded.index,
             outcomes=loaded.outcomes,
             crosses=loaded.crosses,

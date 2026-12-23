@@ -20,6 +20,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from synthea_quality.checks import relationships
 from synthea_quality.export_history import notice_lines
 from synthea_quality.incidence.render import render_condition as render_incidence
 from synthea_quality.indexed.render import render_indexed
@@ -84,9 +85,22 @@ def render_markdown(report: ModuleValidationReport) -> str:
         *(_condition(condition) for condition in report.conditions),
         *([render_medications(report.medications)] if report.medications else []),
         *_observations(report.observations),
+        *([_relationships(report)] if report.required_diagnoses else []),
         *([render_indexed(report.indexed)] if report.indexed is not None else []),
     ]
     return "\n\n".join(block.rstrip() for block in blocks) + "\n"
+
+
+def _relationships(report: ModuleValidationReport) -> str:
+    rows = []
+    for item in report.required_diagnoses:
+        values = [str(item.counts[k]) if item.counts is not None else "—" for k in relationships.CATEGORIES]
+        rows.append([table_cell(item.rule.name), *values, table_cell(item.reason or "computed")])
+    lines = _table(
+        ("Rule", "Prior or same day", "Later only", "Absent from export", "Invalid date", "Status"),
+        rows, align=("", "r", "r", "r", "r", ""),
+    )
+    return "\n".join(["## Required diagnoses", "", relationships.NOTICE, "", *lines])
 
 
 def _scope(report: ModuleValidationReport) -> str:
