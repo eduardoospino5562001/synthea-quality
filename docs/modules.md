@@ -73,3 +73,47 @@ each one exactly as `synthea-observations` shows it. A file with observations ma
 share of a cohort (or of every alive patient) with each one, active at the reference date
 and ever, with a 95% Wilson interval. See [Medications in a cohort](cohorts.md#medications-in-a-cohort); there is no
 separate command.
+
+## Experimental module attribute scan
+
+```bash
+python scripts/check_module_attributes.py synthea/src/main/resources/modules --java-source synthea/src/main/java
+python scripts/check_module_attributes.py synthea/src/main/resources/modules --java-source synthea/src/main/java --json > attributes.json
+```
+
+The script lists the attributes that modules read and nothing assigns. Supply
+Synthea's modules directory. All its JSON files must be modules. The script scans every
+subdirectory before resolving names.
+
+| Counts as a read | Counts as an assignment |
+| --- | --- |
+| `attribute` in conditions, observations and counters | `assign_to_attribute` |
+| `referenced_by_attribute` and `value_attribute` | `SetAttribute` with a value, and `Counter` |
+| `attributes` of `sampled_data`, and `axis_attribute_x` of a chart, except `time` | |
+| attribute columns of `lookup_tables`, except `age` and `time` | attribute outputs of `Physiology` |
+| `reason`, unless it names a state | Java assignments, with `--java-source` |
+
+A `reason` can name a state of its own module or of a submodule it calls, because the
+engine adds a completed submodule's history to its caller. A submodule cannot see the
+states of its caller. A `SetAttribute` without a value clears the attribute, so it is not
+an assignment. A distribution with a `default` works without its attribute, so
+those are listed apart in the JSON, under `with_default`. Each file, state, field and
+name combination counts once.
+
+`--java-source` recognizes `attributes.put(...)` with a literal, a string constant or a
+loop over an array of names. It is a text pattern, not a Java parser: it cannot tell the
+patient from another person, such as the mother created for a newborn. Exporters are left
+out because they run after the modules. Without this option, attributes such as `smoker`
+are listed even though Java assigns them.
+
+With Java sources, the scan found 24 unresolved references on the #1802 base and 19 on
+its head. The five removed references correspond to the three spelling errors in that PR.
+The other 19 use twelve names that no module or Java class assigns. Some nearly match an
+assigned name, such as `UTI_ambulatory` and `UTI_Ambulatory`. Others may be deliberate
+extension points, such as `dental_module_override`.
+
+Limits: the scan does not read `#{...}` expressions, establish execution order or check
+whether a counter was initialized. A matching write elsewhere can mask an unreachable
+assignment, and the same misspelling in a read and a write is not detected. Findings are
+advisory and return exit code 0. Invalid input returns 2. A lookup table that is not found
+is listed. The script writes only to stdout and stderr.
