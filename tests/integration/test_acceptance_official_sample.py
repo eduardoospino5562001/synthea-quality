@@ -171,6 +171,9 @@ def warning_check_ids(payload: dict) -> list[str]:
 
 
 def git_status() -> str:
+    """The state of the working tree; the same empty text every time without git."""
+    if shutil.which("git") is None:
+        return ""
     return subprocess.run(
         ["git", "status", "--porcelain"],
         cwd=REPOSITORY_ROOT,
@@ -341,6 +344,7 @@ def test_runtime_and_peak_memory_are_reported_and_within_budget(
     sample: Path, tmp_path: Path
 ) -> None:
     """13. time and memory are measured in a fresh interpreter and documented."""
+    pytest.importorskip("resource", reason="peak memory is read with a Unix-only module")
     measure = (
         "import resource, subprocess, sys, time;"
         "start = time.perf_counter();"

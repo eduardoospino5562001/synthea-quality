@@ -19,7 +19,7 @@ from synthea_quality.validate.render import JSON_NAME, MARKDOWN_NAME
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 EXAMPLE = REPOSITORY / "examples" / "myocardial_infarction.json"
-CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-validate-module")
+CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-validate-module" + (".exe" if sys.platform == "win32" else ""))
 SNOMED = "http://snomed.info/sct"
 
 

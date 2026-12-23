@@ -14,7 +14,7 @@ from synthea_quality import __version__
 from synthea_quality.prevalence.cli import EXIT_ERROR, EXIT_OK, main
 from synthea_quality.prevalence.render import JSON_NAME, MARKDOWN_NAME
 
-CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-prevalence")
+CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-prevalence" + (".exe" if sys.platform == "win32" else ""))
 SNOMED = "http://snomed.info/sct"
 
 

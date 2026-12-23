@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,8 @@ from csv_tables import write_table
 REPOSITORY = Path(__file__).resolve().parents[1]
 SCRIPT = REPOSITORY / "scripts" / "pr_compare.sh"
 EXAMPLE = REPOSITORY / "examples" / "myocardial_infarction.json"
+
+pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="pr_compare.sh needs bash")
 
 
 def fake_build(directory: Path, *, fail: bool = False, metadata: bool = True) -> Path:

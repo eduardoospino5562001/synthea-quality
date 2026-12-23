@@ -16,7 +16,7 @@ from synthea_quality.observations.render import JSON_NAME, MARKDOWN_NAME
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 EXAMPLE = REPOSITORY / "examples" / "hypertension.json"
-CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-observations")
+CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-observations" + (".exe" if sys.platform == "win32" else ""))
 
 SNOMED = "http://snomed.info/sct"
 SBP = "8480-6"

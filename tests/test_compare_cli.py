@@ -16,7 +16,7 @@ from synthea_quality.compare.render import BLOCK_TITLES, BLOCKS, JSON_NAME, MARK
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 EXAMPLE = REPOSITORY / "examples" / "myocardial_infarction.json"
-CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-compare")
+CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-compare" + (".exe" if sys.platform == "win32" else ""))
 SNOMED = "http://snomed.info/sct"
 
 

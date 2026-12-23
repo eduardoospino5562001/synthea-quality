@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sample_links import link_or_copy
 
 from synthea_quality.compare.cli import main
 
@@ -263,7 +264,7 @@ def _without_mi_rows(sample: Path, directory: Path) -> int:
     directory.mkdir(parents=True, exist_ok=True)
     for path in sample.iterdir():
         if path.name != "conditions.csv" and path.is_file():
-            (directory / path.name).symlink_to(path)
+            link_or_copy(directory / path.name, path)
     removed = 0
     kept: list[dict[str, str]] = []
     with (sample / "conditions.csv").open(newline="", encoding="utf-8") as handle:

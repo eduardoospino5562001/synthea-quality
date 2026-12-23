@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
+from symlinks import symlink_or_skip
 
 from synthea_quality.discovery import DiscoveryResult, discover_dataset
 from synthea_quality.errors import DiscoveryError
@@ -131,6 +132,8 @@ def test_file_name_match_is_case_insensitive_and_keeps_the_real_name(tmp_path: P
 
 def test_two_files_for_the_same_table_are_rejected(tmp_path: Path) -> None:
     write_files(tmp_path, ["patients.csv", "Patients.csv"])
+    if len(list(tmp_path.iterdir())) == 1:
+        pytest.skip("the file system does not distinguish case, so both names are one file")
 
     with pytest.raises(DiscoveryError, match="ambiguous dataset"):
         discover_dataset(tmp_path)
@@ -303,7 +306,7 @@ def test_a_csv_name_that_is_not_a_known_table_is_also_recorded(tmp_path: Path) -
 
 def test_a_broken_symlink_named_like_a_table_is_recorded(tmp_path: Path) -> None:
     write_files(tmp_path, ["patients.csv"])
-    (tmp_path / "encounters.csv").symlink_to(tmp_path / "nowhere.csv")
+    symlink_or_skip(tmp_path / "encounters.csv", tmp_path / "nowhere.csv")
 
     found = discover_dataset(tmp_path)
 
