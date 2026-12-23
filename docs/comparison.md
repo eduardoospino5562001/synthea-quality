@@ -85,6 +85,36 @@ no expected value, no threshold and no verdict: a change is a fact about the two
 datasets, and whether a change matters depends on the statistic and on the size of the
 population. Comparing a change with a threshold is a separate, later step.
 
+### Compare medication costs
+
+```bash
+synthea-compare before after --module examples/medication_costs.json --medication-costs --output-dir reports
+```
+
+This optional block includes **all exported rows** for each distinct medication
+code in the profile. It includes deceased patients and ignores cohort and reference
+date filters. The export's own history limits still apply. Standard profile figures
+retain their original scope. This analysis cannot establish the prescribed dose.
+
+For each code, the report counts rows and distinct patients, averages `BASE_COST`
+and sums `PAYER_COVERAGE`, `TOTALCOST` and `DISPENSES`. Changes in volume or patient
+mix can change totals. Differences are candidate minus baseline. The console and
+Markdown show changed and skipped metrics in code order, limited by `--top`.
+
+JSON adds `medication_costs` only with the flag. Its `results` contain all codes
+and metrics, including unchanged ones. Standard totals such as `changed` exclude
+this block. Amounts are decimal strings in the source units. Sums are exact and
+each mean is rounded to 12 decimal places before comparison. Counts are integers.
+Amounts accept plain signed decimals with up to 24 integer and 12 fractional
+digits. Dispenses must be nonnegative integers of up to 24 digits.
+
+Scientific notation is reported as invalid. Only these aggregates are compared:
+differences between rows that cancel out leave the sums and the mean unchanged.
+
+A missing table, absent code or missing column gives a reason instead of a zero.
+An empty or invalid cell skips that metric for the code, with missing and invalid
+counts on the affected side. Other complete metrics remain comparable.
+
 ### Prepare a PR comparison comment
 
 From a checkout of this repository, with two already-built Synthea directories:

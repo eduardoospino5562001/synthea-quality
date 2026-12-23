@@ -86,6 +86,7 @@ class ComparisonResult:
     candidate_report: ModuleValidationReport
     comparisons: list[Comparison]
     generated_at: str
+    medication_costs: dict[str, Any] | None = None
 
 
 def summary_counts(comparisons: Sequence[Comparison]) -> str:
@@ -142,6 +143,40 @@ class ComparisonView:
     baseline_dir: str
     candidate_dir: str
     module_file: str
+    cost_rows: tuple[tuple[str, ...], ...] = ()
+
+
+COST_HEADER = ("Code", "Metric", "Baseline", "Candidate", "Difference")
+
+
+def _cost_cell(side: dict[str, Any]) -> str:
+    if side["reason"]:
+        return side["reason"]
+    value = str(side["value"])
+    return value.rstrip("0").rstrip(".") if "." in value else value
+
+
+def _cost_view(costs: dict[str, Any], top: int) -> tuple[str, tuple[tuple[str, ...], ...]]:
+    rows = []
+    changed = skipped = 0
+    for item in costs["results"]:
+        for key, metric in item["metrics"].items():
+            if metric["state"] == "unchanged":
+                continue
+            if metric["state"] == "skipped":
+                skipped += 1
+                delta = "skipped"
+            else:
+                changed += 1
+                delta = _cost_cell({"value": metric["difference"], "reason": None})
+            rows.append((item["code"], key, _cost_cell(metric["baseline"]), _cost_cell(metric["candidate"]), delta))
+    summary = (
+        f"Medication costs and counts across all exported rows for profile codes (no cohort or date filter): "
+        f"{changed} changed, {skipped} skipped."
+    )
+    if len(rows) > top:
+        summary += f" Showing the first {top} by code. See JSON for all results."
+    return summary, tuple(rows[:top])
 
 
 def _headline(comparisons: Sequence[Comparison]) -> str:
@@ -196,13 +231,18 @@ def build_view(result: ComparisonResult, *, top: int = 20) -> ComparisonView:
             [row[1:] for row in _change_rows([c for c in rows if c.state == CHANGED])],
             section_notices,
         ))
+    headline = _headline(result.comparisons)
+    cost_rows: tuple[tuple[str, ...], ...] = ()
+    if result.medication_costs is not None:
+        summary, cost_rows = _cost_view(result.medication_costs, top)
+        headline = f"{summary} Standard profile: {headline}"
     return ComparisonView(
-        result.module.name or Path(result.module_file).stem, _headline(result.comparisons),
+        result.module.name or Path(result.module_file).stem, headline,
         tuple(notices), references, shared,
         _not_compared_rows([c for c in result.comparisons if c.state in NOT_COMPARED_STATES]),
         _change_rows(largest_changes(result.comparisons, top)), tuple(blocks),
         summary_counts(result.comparisons), sum(c.state == CHANGED for c in result.comparisons),
-        result.baseline_dir, result.candidate_dir, result.module_file,
+        result.baseline_dir, result.candidate_dir, result.module_file, cost_rows,
     )
 
 
@@ -258,6 +298,8 @@ def render_markdown(result: ComparisonResult | ComparisonView, *, top: int = 20)
     first, separator, rest = view.headline.partition(". ")
     headline = f"**{first}.** {rest}" if separator else f"**{first}**"
     lines = [f"# Comparison: {_markdown_text(view.name)}", "", headline, ""]
+    if view.cost_rows:
+        lines += _table(COST_HEADER, list(view.cost_rows), align=("", "", "r", "r", "r")) + [""]
     if view.notices:
         lines += ["## Notes", ""]
         lines += [f"> {_prose_text(note, markdown=True)}" for note in view.notices] + [""]
@@ -310,6 +352,8 @@ def render_console(
     view = build_view(result, top=top) if isinstance(result, ComparisonResult) else result
     lines = [f"synthea-compare (synthea-quality {__version__})",
              f"Comparison: {_console_text(view.name)}", "", view.headline, ""]
+    if view.cost_rows:
+        lines += _console_table(COST_HEADER, list(view.cost_rows)) + [""]
     if view.notices:
         lines += ["Notes:"] + [_prose_text(note, markdown=False) for note in view.notices] + [""]
     if view.not_compared:
@@ -502,6 +546,8 @@ def render_json(result: ComparisonResult) -> str:
         "only_in_candidate": sum(1 for c in result.comparisons if c.state == ONLY_IN_CANDIDATE),
         "comparisons": [c.to_dict() for c in result.comparisons],
     }
+    if result.medication_costs is not None:
+        data["medication_costs"] = result.medication_costs
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 

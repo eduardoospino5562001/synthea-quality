@@ -1,0 +1,10 @@
+{
+  "module": {
+    "name": "Medication costs",
+    "synthea_modules": ["breast_cancer/hormonetherapy_breast.json", "hypothyroidism.json"]
+  },
+  "medications": [
+    {"name": "Tamoxifen", "codes": ["198240"]},
+    {"name": "Levothyroxine", "codes": ["966222"]}
+  ]
+}

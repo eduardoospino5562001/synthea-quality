@@ -40,6 +40,7 @@ from synthea_quality.indexed.definitions import (
     load_indexed,
 )
 from synthea_quality.indexed.models import IndexedCohortResult
+from synthea_quality.medications.costs import Costs
 from synthea_quality.medications.definitions import MedicationDefinition, load_medications
 from synthea_quality.medications.models import DEFINITIONS as MEDICATION_DEFINITIONS
 from synthea_quality.medications.models import MedicationResult
@@ -194,6 +195,7 @@ class ModuleValidationReport:
     export_history: ExportHistory = field(default_factory=ExportHistory.no_metadata)
     generated_at: str = field(default_factory=utc_now_iso)
     tool_version: str = __version__
+    medication_costs: Costs | None = None
 
     @property
     def incomplete(self) -> bool:

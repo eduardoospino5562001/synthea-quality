@@ -56,6 +56,7 @@ from synthea_quality.indexed.build import (
 )
 from synthea_quality.indexed.definitions import CrossSpec, IndexSpec, Outcome
 from synthea_quality.medications import compute as medications_compute
+from synthea_quality.medications import costs
 from synthea_quality.medications.definitions import MedicationDefinition
 from synthea_quality.observations.build import (
     load_observations,
@@ -106,6 +107,7 @@ class _CommonFields(TypedDict):
     notes: tuple[str, ...]
     export_history: ExportHistory
     generated_at: NotRequired[str]
+    medication_costs: NotRequired[costs.Costs]
 
 
 def build_module_validation(
@@ -116,6 +118,7 @@ def build_module_validation(
     module_file: str | Path,
     observations: Sequence[ObservationDefinition] = (),
     medications: Sequence[MedicationDefinition] = (),
+    medication_costs: bool = False,
     index: IndexSpec | None = None,
     outcomes: Sequence[Outcome] = (),
     crosses: Sequence[CrossSpec] = (),
@@ -167,7 +170,7 @@ def build_module_validation(
     medication_frame = None
     if medications:
         medication_frame, medications_input = context.load(
-            "medications", medications_compute.MEDICATION_COLUMNS,
+            "medications", medications_compute.MEDICATION_COLUMNS + (costs.COLUMNS if medication_costs else ()),
             medications_compute.REQUIRED_MEDICATION_COLUMNS, "medication records",
         )
         inputs.append(medications_input)
@@ -221,6 +224,11 @@ def build_module_validation(
         "notes": tuple(notes),
         "export_history": exported,
     }
+    if medication_costs and medications:
+        common["medication_costs"] = costs.aggregate(
+            medication_frame, {code for definition in medications for code in definition.codes},
+            medications_input.reason,
+        )
     if generated_at is not None:
         common["generated_at"] = generated_at
 
