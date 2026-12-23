@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from synthea_quality.incidence.compute import DEFAULT_WINDOW_YEARS
+from synthea_quality.prevalence.definitions import DefinitionError
 from synthea_quality.profile.population import DEFAULT_AGE_BANDS
 from synthea_quality.validate.build import build_module_validation
 from synthea_quality.validate.models import (
@@ -54,6 +55,7 @@ def build(
     module_file: str | Path,
     *,
     reference_date: str | None = None,
+    medication_costs: bool = False,
     metadata_baseline: str | Path | None = None,
     metadata_candidate: str | Path | None = None,
     window_years: int = DEFAULT_WINDOW_YEARS,
@@ -74,6 +76,8 @@ def build(
     """
 
     loaded = load_module(module_file)
+    if medication_costs and not loaded.medications:
+        raise DefinitionError("--medication-costs requires a profile with medications")
     module_file_str = str(module_file)
 
     baseline_report = _build_side(
@@ -83,6 +87,7 @@ def build(
         reference_date=reference_date,
         metadata=metadata_baseline,
         window_years=window_years,
+        medication_costs=medication_costs,
         age_bands=age_bands,
         generated_at=generated_at,
     )
@@ -93,6 +98,7 @@ def build(
         reference_date=reference_date,
         metadata=metadata_candidate,
         window_years=window_years,
+        medication_costs=medication_costs,
         age_bands=age_bands,
         generated_at=generated_at,
     )
@@ -110,6 +116,7 @@ def _build_side(
     module_file_str: str,
     *,
     reference_date: str | None,
+    medication_costs: bool,
     metadata: str | Path | None,
     window_years: int,
     age_bands: Sequence[int],
@@ -129,6 +136,7 @@ def _build_side(
         reference_date=reference_date,
         metadata=metadata,
         window_years=window_years,
+        medication_costs=medication_costs,
         age_bands=age_bands,
         generated_at=generated_at,
     )

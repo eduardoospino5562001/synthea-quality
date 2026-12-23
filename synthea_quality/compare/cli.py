@@ -34,6 +34,7 @@ from synthea_quality.compare.render import (
 )
 from synthea_quality.errors import SyntheaQualityError
 from synthea_quality.incidence.compute import DEFAULT_WINDOW_YEARS
+from synthea_quality.medications.costs import compare_costs
 from synthea_quality.models import utc_now_iso
 from synthea_quality.profile.cli import (
     _age_bands,
@@ -91,6 +92,10 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="CANDIDATE-DIRECTORY",
         type=_dataset_directory,
         help="directory holding the Synthea CSV files of the candidate (read only, never modified)",
+    )
+    parser.add_argument(
+        "--medication-costs", action="store_true",
+        help="compare costs for profile codes across all exported rows, regardless of cohort or reference date",
     )
     parser.add_argument(
         "--module",
@@ -179,6 +184,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.baseline,
             args.candidate,
             args.module,
+            medication_costs=args.medication_costs,
             reference_date=args.reference_date,
             metadata_baseline=args.metadata_baseline,
             metadata_candidate=args.metadata_candidate,
@@ -188,7 +194,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         baseline_figures = extract_figures(result.baseline.report)
         candidate_figures = extract_figures(result.candidate.report)
         comparisons = compare(baseline_figures, candidate_figures)
+        costs = None
+        if args.medication_costs:
+            left, right = result.baseline.report.medication_costs, result.candidate.report.medication_costs
+            assert left is not None and right is not None
+            costs = compare_costs(left, right)
         comparison_result = ComparisonResult(
+            medication_costs=costs,
             module_file=result.module_file,
             module=result.module,
             baseline_dir=result.baseline.data_dir,
