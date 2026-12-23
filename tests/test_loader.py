@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from symlinks import symlink_or_skip
 
 from synthea_quality import loader
 from synthea_quality.errors import LoadingError, TableLoadError
@@ -187,7 +188,7 @@ def test_directory_instead_of_file_is_a_clear_error(tmp_path: Path) -> None:
 
 def test_broken_symlink_is_a_clear_error(tmp_path: Path) -> None:
     link = tmp_path / "patients.csv"
-    link.symlink_to(tmp_path / "gone.csv")
+    symlink_or_skip(link, tmp_path / "gone.csv")
 
     with pytest.raises(TableLoadError, match="broken symbolic link"):
         load_table(link)

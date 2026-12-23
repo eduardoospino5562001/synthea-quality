@@ -14,7 +14,7 @@ from synthea_quality import __version__
 from synthea_quality.profile.cli import EXIT_ERROR, EXIT_OK, main
 from synthea_quality.profile.render import JSON_NAME, MARKDOWN_NAME
 
-CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-profile")
+CONSOLE_SCRIPT = Path(sys.executable).with_name("synthea-profile" + (".exe" if sys.platform == "win32" else ""))
 
 
 

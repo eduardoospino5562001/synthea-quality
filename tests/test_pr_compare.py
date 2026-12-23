@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,8 @@ from csv_tables import write_table
 REPOSITORY = Path(__file__).resolve().parents[1]
 SCRIPT = REPOSITORY / "scripts" / "pr_compare.sh"
 EXAMPLE = REPOSITORY / "examples" / "myocardial_infarction.json"
+
+pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="pr_compare.sh needs bash")
 
 
 def fake_build(directory: Path, *, fail: bool = False, metadata: bool = True) -> Path:
@@ -79,11 +82,16 @@ def test_passes_seed_population_and_csv_flags(comparison: list[str]) -> None:
     """Both sides must receive identical generation settings."""
     result = run_script(comparison)
     assert result.returncode == 0, result.stderr
+    # The script passes the physical path as bash spells it: /tmp/... in Git Bash, not C:\...
+    output = subprocess.run(
+        ["bash", "-c", 'cd "$1" && pwd -P', "bash", comparison[5]],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
     for build, side in zip(comparison[:2], ("base", "pr"), strict=True):
         assert (Path(build) / "args.txt").read_text().splitlines() == [
             "-s", "7", "-cs", "7", "-p", "1000", "-r", "20260101", "-e", "20260101",
             "--exporter.csv.export=true",
-            f"--exporter.baseDirectory={comparison[5]}/{side}/",
+            f"--exporter.baseDirectory={output}/{side}/",
         ]
 
 

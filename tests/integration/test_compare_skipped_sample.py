@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sample_links import link_or_copy
 
 from synthea_quality.compare.cli import main
 
@@ -42,7 +43,7 @@ def _without_observations(sample: Path, directory: Path) -> Path:
     """A copy of ``sample`` with every table but ``observations.csv`` as a symbolic link."""
     for path in sample.iterdir():
         if path.name != MISSING_TABLE and path.is_file():
-            (directory / path.name).symlink_to(path)
+            link_or_copy(directory / path.name, path)
     return directory
 
 
