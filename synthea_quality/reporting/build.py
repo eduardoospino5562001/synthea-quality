@@ -30,7 +30,7 @@ from synthea_quality.checks.quality import run_quality_checks
 from synthea_quality.checks.temporal import run_temporal_checks
 from synthea_quality.discovery import DiscoveredTable, DiscoveryResult, discover_dataset
 from synthea_quality.errors import EmptyDatasetError, TableLoadError
-from synthea_quality.loader import read_header
+from synthea_quality.loader import DuplicateHeaderError, read_header
 from synthea_quality.models import (
     DEFAULT_SAMPLE_LIMIT,
     CheckResult,
@@ -78,10 +78,12 @@ def build_report(
         try:
             headers[table.name] = read_header(table.path)
         except TableLoadError as exc:
+            if isinstance(exc, DuplicateHeaderError) and table.name == "observations":
+                headers[table.name] = exc.header
             load_errors.append(LoadError(table=table.name, reason=str(exc)))
 
     assessment = assess_contract(headers)
-    schema_match = {match.table: match.is_exact for match in assessment.matches}
+    schema_match = {match.table: match.is_compatible for match in assessment.matches}
 
     # Row shapes are validated once, before any check reads a table: a table whose rows
     # do not line up with its header cannot have its values attributed to its columns.

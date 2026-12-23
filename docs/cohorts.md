@@ -64,7 +64,9 @@ value, and the codes that need care (see below). Options: `--lookback-years N`, 
 }
 ```
 
-- `code` is a code of `observations.csv`, which has no `SYSTEM` column (Synthea writes LOINC).
+- `code` is a code of `observations.csv`, selected by `CODE` alone. When the table has the
+  optional `SYSTEM` column and a code appears under more than one system, its values are
+  described together and a note gives the rows of each system.
 - `cohort` names a condition of the same file. The rule is `point` by default: the condition
   is active at the reference date. It can also be `lifetime`: a record on or before that
   date. The cohort is exactly the numerator of that condition's prevalence.
